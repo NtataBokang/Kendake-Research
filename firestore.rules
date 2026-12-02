@@ -1,0 +1,563 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'ntatabokang@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation Blueprints (Never reference existing() or diff() here)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'accountType', 'displayName', 'organization', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'accountType', 'displayName', 'organization', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.accountType in ['researcher', 'client']
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.organization is string && data.organization.size() <= 140
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspace(data) {
+      return data.keys().hasAll([
+          'name', 'industry', 'defaultPrivacyRegime', 'dataControllerName',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'industry', 'defaultPrivacyRegime', 'dataControllerName',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.industry is string && data.industry.size() >= 1 && data.industry.size() <= 100
+        && data.defaultPrivacyRegime in ['POPIA', 'GDPR', 'CCPA', 'CUSTOM']
+        && data.dataControllerName is string && data.dataControllerName.size() >= 2 && data.dataControllerName.size() <= 140
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+          'workspaceId', 'ownerId', 'actorEmail', 'action', 'summary', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'workspaceId', 'studyId', 'studyTitle', 'ownerId', 'actorEmail',
+          'action', 'summary', 'createdAt'
+        ])
+        && isValidId(data.workspaceId)
+        && (!('studyId' in data) || (data.studyId is string && data.studyId.size() <= 128))
+        && (!('studyTitle' in data) || (data.studyTitle is string && data.studyTitle.size() <= 160))
+        && isValidId(data.ownerId)
+        && data.actorEmail is string && data.actorEmail.size() <= 160
+        && data.action in [
+          'workspace_created',
+          'study_created',
+          'study_status_changed',
+          'study_settings_updated',
+          'methodology_updated',
+          'question_edited',
+          'privacy_updated',
+          'data_exported',
+          'record_redacted',
+          'record_erased',
+          'audio_transcribed',
+          'sentiment_analyzed',
+          'pdf_report_generated'
+        ]
+        && data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStudy(data) {
+      return data.keys().hasAll([
+          'workspaceId', 'ownerId', 'title', 'clientName', 'status',
+          'goal', 'decisionContext', 'mixedMethodsDesign', 'samplingPlan',
+          'researchQuestions', 'privacyConfig', 'screeningQuestions',
+          'surveyQuestions', 'interviewGuide', 'collectionPlan',
+          'analysisPlan', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'workspaceId', 'ownerId', 'title', 'clientName', 'status',
+          'startDate', 'endDate', 'language',
+          'researchTradition', 'integrationPurpose', 'pilotMode', 'sharedClientEmails',
+          'goal', 'decisionContext', 'mixedMethodsDesign', 'samplingPlan',
+          'researchQuestions', 'privacyConfig', 'screeningQuestions',
+          'surveyQuestions', 'interviewGuide', 'collectionPlan',
+          'analysisPlan', 'researcherJournal', 'caseArtifacts', 'thematicGroups',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.workspaceId)
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 160
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 120
+        && data.status in ['draft', 'active', 'closed']
+        && (!('startDate' in data) || (data.startDate is string && data.startDate.size() <= 32))
+        && (!('endDate' in data) || (data.endDate is string && data.endDate.size() <= 32))
+        && (!('language' in data) || data.language in ['en', 'fr', 'es', 'zu', 'af', 'de'])
+        && (!('researchTradition' in data) || data.researchTradition in [
+          'mixed_convergent', 'mixed_explanatory', 'mixed_exploratory',
+          'thematic_analysis', 'grounded_theory', 'ethnography_case',
+          'phenomenology', 'quantitative_survey'
+        ])
+        && (!('integrationPurpose' in data) || (data.integrationPurpose is string && data.integrationPurpose.size() <= 1000))
+        && (!('pilotMode' in data) || data.pilotMode is bool)
+        && (!('sharedClientEmails' in data) || (
+          data.sharedClientEmails is list
+          && data.sharedClientEmails.size() <= 10
+          && (data.sharedClientEmails.size() == 0 || data.sharedClientEmails[0] is string)
+        ))
+        && data.goal is string && data.goal.size() <= 1000
+        && data.decisionContext is string && data.decisionContext.size() <= 1000
+        && data.mixedMethodsDesign is string && data.mixedMethodsDesign.size() <= 1200
+        && data.samplingPlan is map
+        && data.researchQuestions is list && data.researchQuestions.size() <= 10
+        && data.privacyConfig is map
+        && data.screeningQuestions is list && data.screeningQuestions.size() <= 20
+        && data.surveyQuestions is list && data.surveyQuestions.size() <= 50
+        && data.interviewGuide is list && data.interviewGuide.size() <= 30
+        && data.collectionPlan is map
+        && data.analysisPlan is map
+        && (!('researcherJournal' in data) || (data.researcherJournal is list && data.researcherJournal.size() <= 60))
+        && (!('caseArtifacts' in data) || (data.caseArtifacts is list && data.caseArtifacts.size() <= 30))
+        && (!('thematicGroups' in data) || (data.thematicGroups is list && data.thematicGroups.size() <= 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicStudy(data) {
+      return data.keys().hasAll([
+          'studyId', 'workspaceId', 'ownerId', 'workspaceName', 'title',
+          'status', 'privacyConfig', 'screeningQuestions', 'surveyQuestions',
+          'interviewGuide', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'studyId', 'workspaceId', 'ownerId', 'workspaceName', 'title',
+          'status', 'startDate', 'endDate', 'language', 'pilotMode',
+          'privacyConfig', 'screeningQuestions', 'surveyQuestions',
+          'interviewGuide', 'updatedAt'
+        ])
+        && isValidId(data.studyId)
+        && isValidId(data.workspaceId)
+        && isValidId(data.ownerId)
+        && data.workspaceName is string && data.workspaceName.size() >= 1 && data.workspaceName.size() <= 120
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 160
+        && data.status in ['draft', 'active', 'closed']
+        && (!('startDate' in data) || (data.startDate is string && data.startDate.size() <= 32))
+        && (!('endDate' in data) || (data.endDate is string && data.endDate.size() <= 32))
+        && (!('language' in data) || data.language in ['en', 'fr', 'es', 'zu', 'af', 'de'])
+        && (!('pilotMode' in data) || data.pilotMode is bool)
+        && data.privacyConfig is map
+        && data.screeningQuestions is list && data.screeningQuestions.size() <= 20
+        && data.surveyQuestions is list && data.surveyQuestions.size() <= 50
+        && data.interviewGuide is list && data.interviewGuide.size() <= 30
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubmission(data) {
+      return data.keys().hasAll([
+          'studyId', 'ownerId', 'participantToken', 'consentAccepted',
+          'privacyRegime', 'consentVersion', 'screenedIn', 'respondentMeta',
+          'quantAnswers', 'qualResponses', 'assignedCodes', 'redacted', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'studyId', 'ownerId', 'participantToken', 'consentAccepted',
+          'aiProcessingConsent', 'retentionDays',
+          'privacyRegime', 'consentVersion', 'screenedIn', 'isPilot', 'respondentMeta',
+          'quantAnswers', 'qualResponses', 'assignedCodes',
+          'sentimentLabel', 'sentimentScore', 'sentimentSummary', 'audioTranscripts',
+          'redacted', 'createdAt'
+        ])
+        && isValidId(data.studyId)
+        && isValidId(data.ownerId)
+        && data.participantToken is string && data.participantToken.size() >= 4 && data.participantToken.size() <= 64
+        && data.consentAccepted is bool && data.consentAccepted == true
+        && (!('aiProcessingConsent' in data) || data.aiProcessingConsent is bool)
+        && (!('retentionDays' in data) || (data.retentionDays is number && data.retentionDays >= 1 && data.retentionDays <= 3650))
+        && data.privacyRegime in ['POPIA', 'GDPR', 'CCPA', 'CUSTOM']
+        && data.consentVersion is string && data.consentVersion.size() >= 1 && data.consentVersion.size() <= 40
+        && data.screenedIn is bool
+        && (!('isPilot' in data) || data.isPilot is bool)
+        && data.respondentMeta is map && data.respondentMeta.keys().size() <= 10
+        && data.quantAnswers is map && data.quantAnswers.keys().size() <= 80
+        && data.qualResponses is list && data.qualResponses.size() <= 30
+        && data.assignedCodes is list && data.assignedCodes.size() <= 50
+        && (data.assignedCodes.size() == 0 || data.assignedCodes[0] is string)
+        && (!('sentimentLabel' in data) || data.sentimentLabel in ['positive', 'neutral', 'negative'])
+        && (!('sentimentScore' in data) || (data.sentimentScore is number && data.sentimentScore >= -1 && data.sentimentScore <= 1))
+        && (!('sentimentSummary' in data) || (data.sentimentSummary is string && data.sentimentSummary.size() <= 500))
+        && (!('audioTranscripts' in data) || (data.audioTranscripts is list && data.audioTranscripts.size() <= 20))
+        && data.redacted is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAnalysisReport(data) {
+      return data.keys().hasAll([
+          'studyId', 'ownerId', 'submissionCount', 'codebook', 'themes',
+          'insights', 'assumptions', 'missingDataNotes', 'limitations',
+          'nextSteps', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'studyId', 'ownerId', 'submissionCount', 'codebook', 'themes',
+          'insights', 'assumptions', 'missingDataNotes', 'limitations',
+          'nextSteps', 'createdAt'
+        ])
+        && isValidId(data.studyId)
+        && isValidId(data.ownerId)
+        && data.submissionCount is number && data.submissionCount >= 0
+        && data.codebook is list && data.codebook.size() <= 100
+        && data.themes is list && data.themes.size() <= 50
+        && data.insights is list && data.insights.size() <= 50
+        && data.assumptions is list && data.assumptions.size() <= 50
+        && data.missingDataNotes is list && data.missingDataNotes.size() <= 50
+        && data.limitations is list && data.limitations.size() <= 50
+        && data.nextSteps is list && data.nextSteps.size() <= 50
+        && data.createdAt is timestamp;
+    }
+
+    function isValidClientPortal(data) {
+      return data.keys().hasAll([
+          'studyId', 'workspaceId', 'ownerId', 'workspaceName', 'clientName',
+          'title', 'status', 'goal', 'researchQuestions', 'mixedMethodsDesign',
+          'language', 'privacyRegime', 'quantTargetN', 'sharedClientEmails',
+          'quantSummary', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'studyId', 'workspaceId', 'ownerId', 'workspaceName', 'clientName',
+          'title', 'status', 'startDate', 'endDate', 'goal', 'researchQuestions',
+          'researchTradition', 'mixedMethodsDesign', 'language', 'privacyRegime',
+          'quantTargetN', 'sharedClientEmails', 'quantSummary',
+          'sentimentSummary', 'themesSummary', 'insightsSummary', 'limitationsNote',
+          'updatedAt'
+        ])
+        && isValidId(data.studyId)
+        && isValidId(data.workspaceId)
+        && isValidId(data.ownerId)
+        && data.workspaceName is string && data.workspaceName.size() >= 1 && data.workspaceName.size() <= 120
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 120
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 160
+        && data.status in ['draft', 'active', 'closed']
+        && (!('startDate' in data) || (data.startDate is string && data.startDate.size() <= 32))
+        && (!('endDate' in data) || (data.endDate is string && data.endDate.size() <= 32))
+        && data.goal is string && data.goal.size() <= 1000
+        && data.researchQuestions is list && data.researchQuestions.size() <= 10
+        && (!('researchTradition' in data) || (data.researchTradition is string && data.researchTradition.size() <= 60))
+        && data.mixedMethodsDesign is string && data.mixedMethodsDesign.size() <= 1200
+        && data.language in ['en', 'fr', 'es', 'zu', 'af', 'de']
+        && data.privacyRegime in ['POPIA', 'GDPR', 'CCPA', 'CUSTOM']
+        && data.quantTargetN is number && data.quantTargetN >= 1 && data.quantTargetN <= 100000
+        && data.sharedClientEmails is list
+        && data.sharedClientEmails.size() <= 10
+        && (data.sharedClientEmails.size() == 0 || data.sharedClientEmails[0] is string)
+        && data.quantSummary is map
+        && (!('sentimentSummary' in data) || data.sentimentSummary is map)
+        && (!('themesSummary' in data) || (data.themesSummary is list && data.themesSummary.size() <= 40))
+        && (!('insightsSummary' in data) || (data.insightsSummary is list && data.insightsSummary.size() <= 40))
+        && (!('limitationsNote' in data) || (data.limitationsNote is string && data.limitationsNote.size() <= 1500))
+        && data.updatedAt is timestamp;
+    }
+
+    // Explicit Admin Registry (Read-only self check; managed out-of-band)
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isVerifiedUser() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    // User Role Profiles (Researcher vs Client Stakeholder; never self-elevates to Admin)
+    match /userProfiles/{uid} {
+      allow get: if isValidId(uid) && isVerifiedUser() && (
+        request.auth.uid == uid || isAdmin()
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(uid)
+        && isVerifiedUser()
+        && request.auth.uid == uid
+        && isValidUserProfile(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid)
+        && isVerifiedUser()
+        && request.auth.uid == uid
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'accountType', 'displayName', 'organization', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // 1. Workspaces (Multi-tenant Client Containers)
+    match /workspaces/{workspaceId} {
+      allow get: if isValidId(workspaceId) && isVerifiedUser() && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+      allow list: if isVerifiedUser() && (
+        resource.data.ownerId == request.auth.uid || isAdmin()
+      );
+      allow create: if isValidId(workspaceId)
+        && isVerifiedUser()
+        && isValidWorkspace(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(workspaceId)
+        && isVerifiedUser()
+        && isValidWorkspace(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'industry', 'defaultPrivacyRegime', 'dataControllerName', 'updatedAt'
+        ]);
+      allow delete: if isValidId(workspaceId) && isVerifiedUser() && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+
+      // Governance Audit Trail (Append-only for Workspace Owner / Admin)
+      match /auditLogs/{logId} {
+        allow get: if isValidId(workspaceId) && isValidId(logId) && isVerifiedUser() && (
+          existing().ownerId == request.auth.uid || isAdmin()
+        );
+        allow list: if isVerifiedUser() && (
+          resource.data.ownerId == request.auth.uid || isAdmin()
+        );
+        allow create: if isValidId(workspaceId)
+          && isValidId(logId)
+          && isVerifiedUser()
+          && isValidAuditLog(incoming())
+          && incoming().workspaceId == workspaceId
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId))
+          && (
+            get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == request.auth.uid ||
+            isAdmin()
+          );
+        allow update, delete: if false;
+      }
+    }
+
+    // 2. Studies (Private Researcher & Admin Design & Governance)
+    match /studies/{studyId} {
+      allow get: if isValidId(studyId) && isVerifiedUser() && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+      allow list: if isVerifiedUser() && (
+        resource.data.ownerId == request.auth.uid || isAdmin()
+      );
+      allow create: if isValidId(studyId)
+        && isVerifiedUser()
+        && isValidStudy(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/workspaces/$(incoming().workspaceId))
+        && (
+          get(/databases/$(database)/documents/workspaces/$(incoming().workspaceId)).data.ownerId == request.auth.uid ||
+          isAdmin()
+        );
+      allow update: if isValidId(studyId)
+        && isVerifiedUser()
+        && isValidStudy(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'clientName', 'status', 'startDate', 'endDate', 'language',
+          'researchTradition', 'integrationPurpose', 'pilotMode', 'sharedClientEmails',
+          'goal', 'decisionContext', 'mixedMethodsDesign', 'samplingPlan',
+          'researchQuestions', 'privacyConfig', 'screeningQuestions',
+          'surveyQuestions', 'interviewGuide', 'collectionPlan',
+          'analysisPlan', 'researcherJournal', 'caseArtifacts', 'thematicGroups',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(studyId) && isVerifiedUser() && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+
+      // Grounded Analysis Snapshots (Master Gate to parent Study)
+      match /analyses/{analysisId} {
+        allow get: if isValidId(studyId) && isValidId(analysisId) && isVerifiedUser() && (
+          existing().ownerId == request.auth.uid || isAdmin()
+        );
+        allow list: if isVerifiedUser() && (
+          resource.data.ownerId == request.auth.uid || isAdmin()
+        );
+        allow create: if isValidId(studyId)
+          && isValidId(analysisId)
+          && isVerifiedUser()
+          && isValidAnalysisReport(incoming())
+          && incoming().studyId == studyId
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/studies/$(studyId))
+          && (
+            get(/databases/$(database)/documents/studies/$(studyId)).data.ownerId == request.auth.uid ||
+            isAdmin()
+          );
+        allow delete: if isValidId(studyId) && isValidId(analysisId) && isVerifiedUser() && (
+          existing().ownerId == request.auth.uid || isAdmin()
+        );
+      }
+    }
+
+    // 3. Public Studies (PII-Free Respondent Portal Instruments)
+    match /publicStudies/{studyId} {
+      allow get: if isValidId(studyId) && (
+        existing().status == 'active' ||
+        (isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin()))
+      );
+      allow list: if resource.data.status == 'active' || (
+        isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin())
+      );
+      allow create: if isValidId(studyId)
+        && isVerifiedUser()
+        && isValidPublicStudy(incoming())
+        && incoming().studyId == studyId
+        && incoming().ownerId == request.auth.uid
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/studies/$(studyId))
+        && (
+          get(/databases/$(database)/documents/studies/$(studyId)).data.ownerId == request.auth.uid ||
+          isAdmin()
+        );
+      allow update: if isValidId(studyId)
+        && isVerifiedUser()
+        && isValidPublicStudy(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().studyId == existing().studyId
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'workspaceName', 'title', 'status', 'startDate', 'endDate', 'language',
+          'pilotMode', 'privacyConfig', 'screeningQuestions', 'surveyQuestions',
+          'interviewGuide', 'updatedAt'
+        ]);
+      allow delete: if isValidId(studyId) && isVerifiedUser() && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+
+      // Respondent Submissions (Write-Only for Active Public Studies; Self-Erasure via Cryptographic Receipt ID; Owner/Admin Full Governance)
+      match /submissions/{submissionId} {
+        allow get: if isValidId(studyId) && isValidId(submissionId) && isVerifiedUser() && (
+          existing().ownerId == request.auth.uid || isAdmin()
+        );
+        allow list: if isVerifiedUser() && (
+          resource.data.ownerId == request.auth.uid || isAdmin()
+        );
+        allow create: if isValidId(studyId)
+          && isValidId(submissionId)
+          && isValidSubmission(incoming())
+          && incoming().studyId == studyId
+          && incoming().assignedCodes.size() == 0
+          && incoming().redacted == false
+          && ('aiProcessingConsent' in incoming())
+          && ('retentionDays' in incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/publicStudies/$(studyId))
+          && get(/databases/$(database)/documents/publicStudies/$(studyId)).data.status == 'active'
+          && incoming().ownerId == get(/databases/$(database)/documents/publicStudies/$(studyId)).data.ownerId;
+        allow update: if isValidId(studyId)
+          && isValidId(submissionId)
+          && isVerifiedUser()
+          && isValidSubmission(incoming())
+          && (existing().ownerId == request.auth.uid || isAdmin())
+          && incoming().studyId == existing().studyId
+          && incoming().ownerId == existing().ownerId
+          && incoming().participantToken == existing().participantToken
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'assignedCodes', 'redacted', 'respondentMeta', 'quantAnswers',
+            'qualResponses', 'sentimentLabel', 'sentimentScore',
+            'sentimentSummary', 'audioTranscripts'
+          ]);
+        allow delete: if isValidId(studyId) && isValidId(submissionId) && (
+          (isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin())) ||
+          (submissionId.size() >= 28 && submissionId.matches('^sub_[a-zA-Z0-9]{24,64}$'))
+        );
+      }
+    }
+
+    // 4. Client Portals (PII-Free Read-Only Executive Snapshots for Authorized Client Stakeholders)
+    match /clientPortals/{studyId} {
+      allow get: if isValidId(studyId) && isVerifiedUser() && (
+        existing().ownerId == request.auth.uid ||
+        isAdmin() ||
+        request.auth.token.email in existing().sharedClientEmails
+      );
+      allow list: if isVerifiedUser() && (
+        resource.data.ownerId == request.auth.uid ||
+        isAdmin() ||
+        request.auth.token.email in resource.data.sharedClientEmails
+      );
+      allow create: if isValidId(studyId)
+        && isVerifiedUser()
+        && isValidClientPortal(incoming())
+        && incoming().studyId == studyId
+        && incoming().ownerId == request.auth.uid
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/studies/$(studyId))
+        && (
+          get(/databases/$(database)/documents/studies/$(studyId)).data.ownerId == request.auth.uid ||
+          isAdmin()
+        );
+      allow update: if isValidId(studyId)
+        && isVerifiedUser()
+        && isValidClientPortal(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().studyId == existing().studyId
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'workspaceName', 'clientName', 'title', 'status', 'startDate', 'endDate',
+          'goal', 'researchQuestions', 'researchTradition', 'mixedMethodsDesign',
+          'language', 'privacyRegime', 'quantTargetN', 'sharedClientEmails',
+          'quantSummary', 'sentimentSummary', 'themesSummary', 'insightsSummary',
+          'limitationsNote', 'updatedAt'
+        ]);
+      allow delete: if isValidId(studyId) && isVerifiedUser() && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+    }
+  }
+}

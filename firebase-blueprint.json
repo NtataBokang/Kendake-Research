@@ -1,0 +1,654 @@
+{
+  "entities": {
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Multi-tenant client organization workspace holding corporate mixed-methods research studies.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Client or agency workspace name",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "industry": {
+          "type": "string",
+          "description": "Corporate sector or industry vertical",
+          "maxLength": 100
+        },
+        "defaultPrivacyRegime": {
+          "type": "string",
+          "description": "Default regional data protection framework",
+          "enum": ["POPIA", "GDPR", "CCPA", "CUSTOM"]
+        },
+        "dataControllerName": {
+          "type": "string",
+          "description": "Legal entity acting as data controller / responsible party",
+          "maxLength": 140
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of workspace owner",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": ["name", "industry", "defaultPrivacyRegime", "dataControllerName", "ownerId", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable multi-tenant governance audit trail entry recording study, question, privacy, transcription, and export actions.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "studyId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "studyTitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "actorEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "workspace_created",
+            "study_created",
+            "study_status_changed",
+            "study_settings_updated",
+            "methodology_updated",
+            "question_edited",
+            "privacy_updated",
+            "data_exported",
+            "record_redacted",
+            "record_erased",
+            "audio_transcribed",
+            "sentiment_analyzed",
+            "pdf_report_generated"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["workspaceId", "ownerId", "actorEmail", "action", "summary", "createdAt"]
+    },
+    "Study": {
+      "title": "Study",
+      "description": "Admin-scoped mixed-methods research study design, instruments, schedule window, language, and compliance configuration.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "clientName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "active", "closed"]
+        },
+        "startDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "endDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "fr", "es", "zu", "af", "de"]
+        },
+        "researchTradition": {
+          "type": "string",
+          "enum": [
+            "mixed_convergent",
+            "mixed_explanatory",
+            "mixed_exploratory",
+            "thematic_analysis",
+            "grounded_theory",
+            "ethnography_case",
+            "phenomenology",
+            "quantitative_survey"
+          ]
+        },
+        "integrationPurpose": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "pilotMode": {
+          "type": "boolean"
+        },
+        "sharedClientEmails": {
+          "type": "array",
+          "description": "Verified client stakeholder emails authorized to view the PII-free Client Portal readout"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "decisionContext": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "mixedMethodsDesign": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "samplingPlan": {
+          "type": "object"
+        },
+        "researchQuestions": {
+          "type": "array"
+        },
+        "privacyConfig": {
+          "type": "object"
+        },
+        "screeningQuestions": {
+          "type": "array"
+        },
+        "surveyQuestions": {
+          "type": "array"
+        },
+        "interviewGuide": {
+          "type": "array"
+        },
+        "collectionPlan": {
+          "type": "object"
+        },
+        "analysisPlan": {
+          "type": "object"
+        },
+        "researcherJournal": {
+          "type": "array"
+        },
+        "caseArtifacts": {
+          "type": "array"
+        },
+        "thematicGroups": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "ownerId",
+        "title",
+        "clientName",
+        "status",
+        "goal",
+        "decisionContext",
+        "mixedMethodsDesign",
+        "samplingPlan",
+        "researchQuestions",
+        "privacyConfig",
+        "screeningQuestions",
+        "surveyQuestions",
+        "interviewGuide",
+        "collectionPlan",
+        "analysisPlan",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PublicStudy": {
+      "title": "PublicStudy",
+      "description": "PII-free respondent-facing survey, Q&A guide, schedule window, language, and privacy consent notice.",
+      "type": "object",
+      "properties": {
+        "studyId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "workspaceId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "workspaceName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "active", "closed"]
+        },
+        "startDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "endDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "fr", "es", "zu", "af", "de"]
+        },
+        "pilotMode": {
+          "type": "boolean"
+        },
+        "privacyConfig": {
+          "type": "object"
+        },
+        "screeningQuestions": {
+          "type": "array"
+        },
+        "surveyQuestions": {
+          "type": "array"
+        },
+        "interviewGuide": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "studyId",
+        "workspaceId",
+        "ownerId",
+        "workspaceName",
+        "title",
+        "status",
+        "privacyConfig",
+        "screeningQuestions",
+        "surveyQuestions",
+        "interviewGuide",
+        "updatedAt"
+      ]
+    },
+    "Submission": {
+      "title": "Submission",
+      "description": "Respondent consent record, screening result, quantitative/open-text answers, qualitative Q&A, audio transcripts, and sentiment.",
+      "type": "object",
+      "properties": {
+        "studyId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "participantToken": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "consentAccepted": {
+          "type": "boolean"
+        },
+        "aiProcessingConsent": {
+          "type": "boolean",
+          "description": "Explicit respondent opt-in/opt-out for external Gemini AI processing"
+        },
+        "retentionDays": {
+          "type": "number",
+          "description": "Configured retention window in days at time of collection"
+        },
+        "privacyRegime": {
+          "type": "string",
+          "enum": ["POPIA", "GDPR", "CCPA", "CUSTOM"]
+        },
+        "consentVersion": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "screenedIn": {
+          "type": "boolean"
+        },
+        "isPilot": {
+          "type": "boolean"
+        },
+        "respondentMeta": {
+          "type": "object"
+        },
+        "quantAnswers": {
+          "type": "object"
+        },
+        "qualResponses": {
+          "type": "array"
+        },
+        "assignedCodes": {
+          "type": "array"
+        },
+        "sentimentLabel": {
+          "type": "string",
+          "enum": ["positive", "neutral", "negative"]
+        },
+        "sentimentScore": {
+          "type": "number"
+        },
+        "sentimentSummary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "audioTranscripts": {
+          "type": "array"
+        },
+        "redacted": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "studyId",
+        "ownerId",
+        "participantToken",
+        "consentAccepted",
+        "privacyRegime",
+        "consentVersion",
+        "screenedIn",
+        "respondentMeta",
+        "quantAnswers",
+        "qualResponses",
+        "assignedCodes",
+        "redacted",
+        "createdAt"
+      ]
+    },
+    "AnalysisReport": {
+      "title": "AnalysisReport",
+      "description": "Grounded mixed-methods qualitative codebook, quantitative summary, insight synthesis table, limitations, and next steps.",
+      "type": "object",
+      "properties": {
+        "studyId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "submissionCount": {
+          "type": "number"
+        },
+        "codebook": {
+          "type": "array"
+        },
+        "themes": {
+          "type": "array"
+        },
+        "insights": {
+          "type": "array"
+        },
+        "assumptions": {
+          "type": "array"
+        },
+        "missingDataNotes": {
+          "type": "array"
+        },
+        "limitations": {
+          "type": "array"
+        },
+        "nextSteps": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "studyId",
+        "ownerId",
+        "submissionCount",
+        "codebook",
+        "themes",
+        "insights",
+        "assumptions",
+        "missingDataNotes",
+        "limitations",
+        "nextSteps",
+        "createdAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered user role profile separating Researchers from Client Stakeholders without allowing self-assigned admin elevation.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "accountType": {
+          "type": "string",
+          "enum": ["researcher", "client"]
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "organization": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "accountType", "displayName", "organization", "createdAt", "updatedAt"]
+    },
+    "ClientPortal": {
+      "title": "ClientPortal",
+      "description": "PII-free executive readout for authorized client stakeholders containing aggregated metrics, sentiment totals, themes, and insights.",
+      "type": "object",
+      "properties": {
+        "studyId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "workspaceId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "workspaceName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "clientName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "active", "closed"]
+        },
+        "startDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "endDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "researchQuestions": {
+          "type": "array"
+        },
+        "researchTradition": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "mixedMethodsDesign": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "fr", "es", "zu", "af", "de"]
+        },
+        "privacyRegime": {
+          "type": "string",
+          "enum": ["POPIA", "GDPR", "CCPA", "CUSTOM"]
+        },
+        "quantTargetN": {
+          "type": "number"
+        },
+        "sharedClientEmails": {
+          "type": "array"
+        },
+        "quantSummary": {
+          "type": "object"
+        },
+        "sentimentSummary": {
+          "type": "object"
+        },
+        "themesSummary": {
+          "type": "array"
+        },
+        "insightsSummary": {
+          "type": "array"
+        },
+        "limitationsNote": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "studyId",
+        "workspaceId",
+        "ownerId",
+        "workspaceName",
+        "clientName",
+        "title",
+        "status",
+        "goal",
+        "researchQuestions",
+        "mixedMethodsDesign",
+        "language",
+        "privacyRegime",
+        "quantTargetN",
+        "sharedClientEmails",
+        "quantSummary",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/userProfiles/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User role profiles separating researchers and client stakeholders."
+    },
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Multi-tenant client workspaces owned by authenticated researchers/admins."
+    },
+    "/workspaces/{workspaceId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only governance audit trail per client workspace."
+    },
+    "/studies/{studyId}": {
+      "schema": { "$ref": "#/entities/Study" },
+      "description": "Private research design, schedule, language, instruments, and governance configuration per study."
+    },
+    "/publicStudies/{studyId}": {
+      "schema": { "$ref": "#/entities/PublicStudy" },
+      "description": "PII-free active study instruments, dates, language, and privacy notice accessible to research respondents."
+    },
+    "/publicStudies/{studyId}/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/Submission" },
+      "description": "Respondent responses; public create-only for active studies, admin/owner read/update/delete."
+    },
+    "/studies/{studyId}/analyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/AnalysisReport" },
+      "description": "Grounded mixed-methods analysis snapshots and insight tables."
+    },
+    "/clientPortals/{studyId}": {
+      "schema": { "$ref": "#/entities/ClientPortal" },
+      "description": "PII-free executive snapshots accessible strictly to the study owner, platform admins, and invited client emails."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Kestrel Research",
+  "description": "Multi-tenant mixed-methods corporate brand research platform with privacy-first surveys, guided online interviews, and grounded qual-quant insight synthesis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
